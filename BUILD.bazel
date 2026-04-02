@@ -1,8 +1,10 @@
-"""
-Broadcom SAI kernel modules — BUILD.bazel added on claude branch.
+"""Broadcom SAI kernel modules — BUILD.bazel added on claude branch.
 
 Migration status: Phase 1 Bazel migration.
-Build type: Out-of-tree kernel modules
+Build type: Out-of-tree kernel modules (Makefiles)
+
+SAI BCM kernel modules (.ko files) for Broadcom switching ASICs.
+Built against the SONiC Linux kernel headers.
 """
 
 package(default_visibility = ["//visibility:public"])
@@ -13,7 +15,7 @@ filegroup(
 )
 
 genrule(
-    name = "saibcm-modules_ko",
+    name = "saibcm_modules_ko",
     srcs = [
         ":module_srcs",
         "//src/sonic-linux-kernel:linux-headers-sonic.deb",
@@ -22,8 +24,11 @@ genrule(
     cmd = """
 set -euo pipefail
 KDIR=$$(mktemp -d)
+trap 'rm -rf "$$KDIR"' EXIT
 dpkg-deb -x $(location //src/sonic-linux-kernel:linux-headers-sonic.deb) "$$KDIR"
-SOURCE_DATE_EPOCH=0 make -C $(RULEDIR) KDIR=$$KDIR modules -j$$(nproc)
+SOURCE_DATE_EPOCH=0 make -C $(RULEDIR) \
+  KDIR=$$KDIR/lib/modules/*/build \
+  modules -j$$(nproc)
 find $(RULEDIR) -name '*.ko' | tar -czf $(OUTS) -T -
 """,
     execution_requirements = {"requires-network": "0"},
